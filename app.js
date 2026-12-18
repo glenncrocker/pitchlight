@@ -202,3 +202,8 @@ $('light').addEventListener('click', () => {
 $('startBtn').addEventListener('click', start);
 
 syncUI();
+
+// On iPhone/iPad in a Safari tab, suggest Add to Home Screen for full screen.
+const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (isIOS && !standalone) $('a2hs').hidden = false;

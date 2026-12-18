@@ -2,7 +2,7 @@
   "name": "Pitchlight",
   "short_name": "Pitchlight",
   "start_url": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",

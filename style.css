@@ -38,3 +38,5 @@ select { font: inherit; width: 100%; margin-top: 8px; padding: 8px; background: 
 .meter { position: relative; height: 14px; background: #222; border-radius: 7px; overflow: hidden; margin-top: 6px; }
 #level { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #5a5; }
 #gateMark { position: absolute; top: 0; bottom: 0; width: 3px; background: #fc3; }
+.hint { margin-top: 24px; padding: 12px; border: 1px solid #333; border-radius: 10px; }
+.hint[hidden] { display: none; }
