@@ -23,7 +23,7 @@
 
   <div id="start">
     <h1>Pitchlight</h1>
-    <p>Green when you're in tune. Shades to red as you go flat. Dark when you're not holding a note.</p>
+    <p>Stays black while you're in tune. Glows red, brighter the flatter you go.</p>
     <button id="startBtn">Start listening</button>
     <p class="small">Tap the screen any time for settings.</p>
     <p id="a2hs" class="small hint" hidden>For full screen without Safari's bars: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Pitchlight from its icon.</p>
@@ -58,7 +58,7 @@
     <label>Brightness: <output id="brightOut"></output>%
       <input type="range" id="bright" min="10" max="100" step="5"></label>
 
-    <label class="check"><input type="checkbox" id="showSharp"> Tint blue when sharp</label>
+    <label class="check"><input type="checkbox" id="showSharp"> Also glow blue when sharp</label>
     <label class="check"><input type="checkbox" id="showCents"> Show note and cents</label>
 
     <div class="row">

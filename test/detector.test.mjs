@@ -1,7 +1,7 @@
 // Feeds synthetic "sung" notes through the detector and tracker, the same way
 // app.js does (2048-sample window, 25 ms hop at 48 kHz), and reports the
 // judgement. Run: node test/detector.test.mjs
-import { detectPitch, rmsDb, freqToMidi, HeldNoteTracker, MIN_CLARITY } from '../detector.js';
+import { detectPitch, rmsDb, freqToMidi, HeldNoteTracker, MIN_CLARITY, colourFor, FULL_LIGHT } from '../detector.js';
 
 const SR = 48000, WIN = 2048, HOP = SR * 0.025;
 
@@ -76,6 +76,14 @@ check('continuous glide G3→D4 (expect no judgement)', glide, (r) => r.judged <
 
 // Quiet sound below the gate.
 check('quiet voice below gate', run(voice(() => G3, 1.5, { amp: 0.004 })), (r) => r.judged === 0);
+
+// Colour mapping: black in tune, black→red as flat grows.
+const S = { deadzone: 15, redAt: 40, showSharp: false };
+const L = (c, s = S) => colourFor(c, s).light;
+check('in tune / -15 / +30 sharp stay black', { a: L(0), b: L(-15), c: L(30) }, (r) => r.a === 0 && r.b === 0 && r.c === 0);
+check('-27.5 is half red, -40 and -60 full red', { half: L(-27.5), full: L(-40), over: L(-60), hue: colourFor(-30, S).hue },
+  (r) => r.half === FULL_LIGHT / 2 && r.full === FULL_LIGHT && r.over === FULL_LIGHT && r.hue === 0);
+check('sharp glows blue only when enabled', colourFor(40, { ...S, showSharp: true }), (r) => r.hue === 220 && r.light === FULL_LIGHT);
 
 console.log(fails ? `\n${fails} failed` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -183,20 +183,20 @@ export class HeldNoteTracker {
   }
 }
 
-// Map a judgement to a display colour.
-// Returns { hue, sat, light } in HSL, or null for "dark".
+// Map a judgement to a display colour in HSL.
+// In tune stays black (light 0). Flat beyond the in-tune zone fades up from
+// black to full red at s.redAt; sharp optionally does the same in blue.
+export const FULL_LIGHT = 50;
 export function colourFor(cents, s) {
+  const span = Math.max(1, s.redAt - s.deadzone);
   const flat = -cents;
   if (flat > s.deadzone) {
-    const span = Math.max(1, s.redAt - s.deadzone);
     const k = Math.min(1, (flat - s.deadzone) / span);
-    return { hue: 120 * (1 - k), sat: 85, light: 42, k };
+    return { hue: 0, sat: 90, light: FULL_LIGHT * k, k };
   }
   if (s.showSharp && cents > s.deadzone) {
-    const span = Math.max(1, s.redAt - s.deadzone);
     const k = Math.min(1, (cents - s.deadzone) / span);
-    // Green towards blue for sharp, kept gentle.
-    return { hue: 120 + 90 * k, sat: 70, light: 40, k: 0 };
+    return { hue: 220, sat: 90, light: FULL_LIGHT * k, k: 0 };
   }
-  return { hue: 120, sat: 75, light: 38, k: 0 };
+  return { hue: 0, sat: 90, light: 0, k: 0 };
 }

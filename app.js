@@ -106,13 +106,12 @@ function render(now) {
     target = { hue: shown.hue, sat: shown.sat, light: 0 };
   }
   const a = 1 - Math.exp(-FADE_PER_SEC * dt);
-  // Fade in from dark at the current target hue rather than sweeping hues.
-  if (shown.light < 1) {
+  // Only brightness fades. Hue switches straight to red (flat) or blue (sharp)
+  // so it never sweeps through other colours on the way.
+  if (target.light > 0) {
     shown.hue = target.hue;
     shown.sat = target.sat;
   }
-  shown.hue += (target.hue - shown.hue) * a;
-  shown.sat += (target.sat - shown.sat) * a;
   shown.light += (target.light - shown.light) * a;
   $('light').style.background = `hsl(${shown.hue.toFixed(1)} ${shown.sat.toFixed(0)}% ${shown.light.toFixed(1)}%)`;
 

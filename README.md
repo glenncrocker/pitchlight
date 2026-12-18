@@ -1,18 +1,18 @@
 # Pitchlight
 
-A web app for choir singers. Clip your phone to your folder and the screen goes
-**green** when you hold a note in tune, shading to **red** as you go flat. It
-stays **dark** when you aren't holding a note (breaths, consonants, slides).
+A web app for choir singers. Clip your phone to your folder. The screen stays
+**black** while you're in tune and glows **red** when you go flat, brighter the
+flatter you are. Breaths, consonants and slides are ignored.
 
 Open it, tap **Start listening**, allow the microphone. Tap the screen for settings.
 On iPhone, use Share → Add to Home Screen to run it full-screen.
 
 ## Settings
-- **In-tune zone** (default ±15 cents): flat by less than this stays green.
-- **Full red at** (default 40 cents flat): the colour fades green → amber → red between the two.
+- **In-tune zone** (default ±15 cents): flat by less than this stays black.
+- **Full red at** (default 40 cents flat): the screen fades from black to full red between the two.
 - **Mic sensitivity**: sounds quieter than this are ignored. Sing, and set the yellow line just below your level so neighbours don't count.
 - **Voice range**: bass / tenor / alto / soprano.
-- **A4 reference** (default 440 Hz), **brightness**, optional blue tint when sharp, optional note and cents readout.
+- **A4 reference** (default 440 Hz), **brightness**, optional blue glow when sharp, optional note and cents readout.
 
 ## How it judges
 - Pitch by the McLeod method on ~43 ms windows, every 25 ms.
