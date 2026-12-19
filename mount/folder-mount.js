@@ -34,7 +34,7 @@ const P = {
   // Phone in its case.
   phoneL: 155,
   phoneW: 75,
-  phoneT: 11, // MEASURE: thickness incl. case
+  phoneT: 13, // thickness incl. case (measured)
   caseR: 10, // corner radius of the case seen from the front (sets where the phone rests)
   sideClear: 1.0, // room on each long side, so the walls never press the buttons
   frontClear: 0.6, // room in front of the phone

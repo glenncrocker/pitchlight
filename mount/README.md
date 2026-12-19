@@ -30,19 +30,18 @@ lips in front. The middle of the bottom edge is open for the microphone and spea
 - `preview.js`: renders the pictures above.
 
 ## Before printing: measure
-Set up for a case of 75 × 155 mm. Still to measure:
+Set up for a case of 75 × 155 × 13 mm. Still to measure:
 
 | Setting | Default | What to measure |
 |---|---|---|
 | `folderT` | 3.5 mm | Thickness of the folder cover at its edges |
-| `phoneT` | 11 mm | Phone thickness in its case |
 | `caseR` | 10 mm | Corner radius of the case (seen from the front). Sets where the phone rests; roughly right is fine |
 | `margin` | not set | Distance from the folder's outer edge to the edge of the music. The script then says whether the mount fits beside it |
 
 ```
 npm install
-node folder-mount.js folderT=3.2 phoneT=10.5 margin=80
-node preview.js folderT=3.2 phoneT=10.5 margin=80   # optional pictures
+node folder-mount.js folderT=3.2 margin=80
+node preview.js folderT=3.2 margin=80   # optional pictures
 ```
 
 Other settings are at the top of `folder-mount.js`.
