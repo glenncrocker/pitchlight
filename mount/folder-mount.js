@@ -22,7 +22,11 @@ const P = {
   folderT: 3.5,
   fitClearance: 0.2, // added to folderT for the hook gap
   gripRidge: 0.5, // small ridges near the hook tips that pinch the cover
-  sheetGap: 1.0, // room for the fixed sheet(s) between the cover and the plate
+  sheetGap: 1.0, // gap under the plate, so the edge of the music can tuck under it
+
+  // Width of the strip beside the music: from the folder's outer edge to the
+  // edge of the music. 0 = not measured yet (no fit check).
+  margin: 0,
 
   // Phone in its case. iPhone 14 bare: 146.7 x 71.5 x 7.8.
   phoneL: 150, // long side (runs along the folder edge)
@@ -137,6 +141,12 @@ if (require.main === module) {
   write('folder-mount.stl', build(P));
   write('fit-test.stl', buildFitTest(P));
   const { length, W } = dims(P);
+  if (P.margin > 0) {
+    const reach = W + P.wall; // from the folder edge to the inner side of the mount
+    const over = reach - P.margin;
+    if (over <= 0) console.log(`fits beside the music with ${(-over).toFixed(1)} mm to spare`);
+    else console.log(`the mount reaches ${over.toFixed(1)} mm over the music: it can tuck under the plate if over <= ~10 mm, or reduce phoneClear/wall`);
+  }
   console.log(
     `hook gap ${(P.folderT + P.fitClearance).toFixed(1)} mm, cradle opening ${W.toFixed(1)} x ${(P.phoneT + P.phoneClear).toFixed(1)} mm, print height ${length.toFixed(0)} mm`,
   );

@@ -1,8 +1,8 @@
 # Folder mount for Pitchlight
 
 Hooks over the **outer edge of the left cover** of a hard choir folder and holds
-an iPhone upright in front of the left page, inside the folder. You can see the
-screen; the director can't.
+an iPhone upright inside the folder, in the strip between the folder's edge and
+your music. You can see the screen; the director can't.
 
 ![From where you stand](preview-front.png)
 
@@ -31,6 +31,7 @@ The defaults are guesses. Measure these with calipers if you can and regenerate:
 | `phoneT` | 11 mm | Phone thickness in its case |
 | `phoneW` | 75 mm | Phone width (short side) in its case |
 | `phoneL` | 150 mm | Phone length in its case (only places the MagSafe pocket) |
+| `margin` | not set | Distance from the folder's outer edge to the edge of the music. The script then says whether the mount fits beside it |
 
 ```
 npm install
@@ -51,7 +52,7 @@ length, lip size, MagSafe pocket on or off.
 - The hook gap is the cover thickness plus 0.2 mm, with small ridges near both tips that pinch the cover.
 - **Too loose, or it slides down the edge:** lower `fitClearance` (try 0, then -0.2). A strip of thin rubber or felt tape inside the hook also helps.
 - **Too tight or it won't go on:** raise `fitClearance` by 0.2 mm.
-- The plate sits 1 mm off the cover (`sheetGap`) to leave room for the fixed sheet on the left page. Raise it if more than a sheet or two is there.
+- The mount is about 80 mm across (phone plus a rail each side). The plate sits 1 mm off the cover (`sheetGap`), so if the music is a little closer than that, its edge tucks under the plate.
 
 ## Holding the phone
 - Slide the phone down into the cradle from the top. It stands on two small stops under its bottom corners.
