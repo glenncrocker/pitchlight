@@ -4,50 +4,51 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { primitives, geometries } = require('@jscad/modeling');
-const { build, P } = require('./folder-mount.js');
+const { build, dims, P, parseArgs } = require('./folder-mount.js');
 
-for (const arg of process.argv.slice(2)) {
-  const [k, v] = arg.split('=');
-  P[k] = Number(v);
-}
-const { body, xFront, L } = build(P);
+parseArgs(process.argv.slice(2));
+const body = build(P);
+const { xPlate, W } = dims(P);
 
 const box = (x0, x1, y0, y1, z0, z1) =>
   primitives.cuboid({ size: [x1 - x0, y1 - y0, z1 - z0], center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] });
 
-// Scene objects in print coordinates (see folder-mount.js), with colours.
+// Scene in the model's coordinates (see folder-mount.js): X towards you,
+// Y towards the spine, Z up.
 const t = P.folderT;
 const scene = [
   { g: body, c: [235, 150, 40] }, // the mount (orange)
-  { g: box(-t / 2, t / 2, -140, 0, L / 2 - 120, L / 2 + 120), c: [60, 60, 70] }, // folder cover
-  { g: box(t / 2, t / 2 + 0.4, -140, -6, L / 2 - 108, L / 2 + 108), c: [235, 235, 225] }, // music sheet
-  { g: box(xFront, xFront + P.phoneT, P.lift, P.lift + P.phoneH, L / 2 - P.phoneL / 2, L / 2 + P.phoneL / 2), c: [90, 140, 220], ghost: true }, // phone
+  { g: box(-t, 0, 0, 230, -130, 175), c: [60, 60, 70] }, // left cover of the folder
+  { g: box(0, 0.3, 12, 222, -118, 163), c: [235, 235, 225] }, // fixed music sheet
+  { g: box(xPlate, xPlate + P.phoneT, 0.3, P.phoneW + 0.3, P.stopT, P.stopT + P.phoneL), c: [90, 140, 220], ghost: true }, // phone
 ];
-
-// Print coords -> use coords: x along edge, y toward singer, z up.
-const toUse = ([X, Y, Z]) => [Z - L / 2, X, Y];
 
 function tris(g) {
   const out = [];
   for (const poly of geometries.geom3.toPolygons(g)) {
-    const v = poly.vertices.map(toUse);
+    const v = poly.vertices;
     for (let i = 1; i + 1 < v.length; i++) out.push([v[0], v[i], v[i + 1]]);
   }
   return out;
 }
 
-function render(file, { yaw, pitch, scale, W, H, cx = 0, cz = 0 }) {
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const n = Math.hypot(...a) || 1; return a.map((q) => q / n); };
+
+function render(file, { dir, upHint = [0, 0, 1], target, scale, W: IW, H: IH }) {
+  const W = IW, H = IH;
   const SS = 2;
   const w = W * SS, h = H * SS;
   const zbuf = new Float32Array(w * h).fill(-Infinity);
   const img = new Uint8Array(w * h * 3).fill(255);
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  // Camera: rotate about z (yaw), then tilt about x (pitch). Looks along -y.
-  const view = ([x, y, z]) => {
-    const x1 = cy * x - sy * y, y1 = sy * x + cy * y;
-    const y2 = cp * y1 - sp * z, z2 = sp * y1 + cp * z;
-    return [x1, y2, z2];
-  };
+  // Proper (non-mirrored) orthographic camera looking from +dir towards target.
+  const d = norm(dir);
+  const f = d.map((q) => -q);
+  const right = norm(cross(f, upHint));
+  const up = cross(right, f);
+  const view = (p) => { const q = sub(p, target); return [dot(q, right), dot(q, d), dot(q, up)]; };
   const light = (() => { const l = [-0.4, 0.8, 0.6]; const n = Math.hypot(...l); return l.map((a) => a / n); })();
   const ghostLayer = [];
   for (const obj of scene) {
@@ -60,7 +61,7 @@ function render(file, { yaw, pitch, scale, W, H, cx = 0, cz = 0 }) {
       n = n.map((q) => q / nl);
       const shade = 0.35 + 0.65 * Math.abs(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
       const col = obj.c.map((q) => Math.min(255, q * shade));
-      const px = v.map(([x, y, z]) => [w / 2 + (x - cx) * scale * SS, h / 2 - (z - cz) * scale * SS, y]);
+      const px = v.map(([x, y, z]) => [w / 2 + x * scale * SS, h / 2 - z * scale * SS, y]);
       raster(px, col, obj.ghost);
     }
   }
@@ -128,8 +129,10 @@ function png(W, H, raw) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-// 3/4 view from the singer's side, a side profile, and the mount alone from behind (outside of the cover).
-render('preview-front.png', { yaw: 0.55, pitch: 0.35, scale: 3.2, W: 900, H: 640, cz: 10 });
-render('preview-side.png', { yaw: Math.PI / 2, pitch: 0, scale: 5, W: 700, H: 700, cz: 20 });
-scene.splice(1);
-render('preview-back.png', { yaw: Math.PI + 0.6, pitch: 0.3, scale: 3.6, W: 900, H: 560, cz: 20 });
+const mid = [5, W / 2, 70];
+// From where you stand, a little to the right and above.
+render('preview-front.png', { dir: [1, 0.45, 0.35], target: mid, scale: 3.2, W: 900, H: 820 });
+// Looking straight down the folder edge from above: the hook profile.
+render('preview-top.png', { dir: [0, 0, 1], upHint: [-1, 0, 0], target: [8, 38, 0], scale: 6, W: 900, H: 500 });
+// The director's side: only the outside leg of the hook shows.
+render('preview-director.png', { dir: [-1, -0.25, 0.15], target: mid, scale: 2.6, W: 900, H: 820 });

@@ -1,133 +1,131 @@
-// Pitchlight folder mount: hooks over the top edge of a hard choir folder
-// cover and holds an iPhone (in landscape) just above the music.
+// Pitchlight folder mount: hooks over the OUTER edge of the LEFT cover of a
+// hard choir folder and holds an iPhone upright (portrait) in front of the
+// left page, inside the folder where the director can't see it.
 //
-// Generate the STL:  node folder-mount.js            -> folder-mount.stl
-// Override settings: node folder-mount.js folderT=3.2 phoneT=9.5
+// Generate the STLs:  node folder-mount.js             -> folder-mount.stl, fit-test.stl
+// Override settings:  node folder-mount.js folderT=3.2 phoneT=9.5
 //
-// All sizes in millimetres. Coordinates are the PRINT orientation: the part
-// lies on its side, so the cross-section below is what each layer looks like
-// and Z runs along the folder edge.
-//   X: through the folder (negative = outside of the cover, positive = the
-//      singer's side, where the phone faces)
-//   Y: up (0 = top edge of the folder cover)
-//   Z: along the folder edge
+// All sizes in millimetres. Coordinates are the PRINT orientation, which is
+// also easy to picture in use:
+//   X: through the cover. 0 = inside face of the cover, positive = towards you.
+//   Y: across the cover. 0 = the folder's outer edge, positive = towards the spine.
+//   Z: up along the edge. 0 = the bottom of the mount (it prints standing on this end).
 
 const { primitives, booleans, extrusions, transforms } = require('@jscad/modeling');
-const { polygon, cuboid, cylinder } = primitives;
+const { rectangle, polygon, cuboid, cylinder } = primitives;
 const { union, subtract } = booleans;
 const { extrudeLinear } = extrusions;
 const { translate, rotateY } = transforms;
 
 const P = {
-  // Folder: MEASURE THIS. Thickness of the cover board at its top edge.
+  // Folder: MEASURE THIS. Thickness of the cover board at its outer edge.
   folderT: 3.5,
   fitClearance: 0.2, // added to folderT for the hook gap
-  gripRidge: 0.5, // small ridges at the hook tips that pinch the cover
+  gripRidge: 0.5, // small ridges near the hook tips that pinch the cover
+  sheetGap: 1.0, // room for the fixed sheet(s) between the cover and the plate
 
-  // Phone in its case, held in landscape. iPhone 14 bare: 146.7 x 71.5 x 7.8.
-  phoneL: 150, // long side (lies along the folder edge)
-  phoneH: 75, // short side (vertical on the folder)
+  // Phone in its case. iPhone 14 bare: 146.7 x 71.5 x 7.8.
+  phoneL: 150, // long side (runs along the folder edge)
+  phoneW: 75, // short side (across the cover)
   phoneT: 11, // thickness incl. case
+  phoneClear: 0.6, // slack around the phone in the cradle
 
-  wall: 2.4, // hook wall thickness
-  frontLeg: 12, // hook leg on the music side (keep short: it sits over the top margin)
-  backLeg: 25, // hook leg on the outside of the cover (longer = more grip)
+  wall: 2.4, // general wall thickness
+  plateT: 3, // plate the phone lies on
+  backLeg: 22, // hook leg on the outside of the cover (the only part the director could see)
+  hookIn: 10, // how far the thick part of the hook reaches in on the inside
 
-  plateW: 66, // back plate width along the edge
-  plateT: 4, // back plate thickness
-  lift: 5, // gap from folder edge to the bottom of the phone
+  // Cradle: rails along the lower part of both long sides of the phone, with
+  // small lips over the edge of the screen, and stops under the two bottom
+  // corners. The middle of the bottom edge stays open for the mic and speaker.
+  cradleH: 45, // rail length from the bottom (stays below the buttons)
+  lipW: 2.5, // how far the lips reach over the front of the phone
+  stopT: 2.4, // thickness of the corner stops (the phone stands on these)
+  stopW: 10, // width of each corner stop
 
   // MagSafe: shallow round pocket that locates an adhesive MagSafe-compatible
-  // magnet ring (most are 54-56 mm across).
-  magsafe: 1, // 1 = pocket, 0 = plain plate
+  // magnet ring (most are 54-56 mm across), centred behind the phone.
+  magsafe: 1, // 1 = pocket (and a plate long enough for it), 0 = shorter plain plate
   ringOD: 57,
   ringDepth: 1.0,
-
-  // Ledge: a shelf as wide as the plate that the phone's bottom edge rests on.
-  // Put the phone volume-buttons-down; the shelf has a notch under them so the
-  // phone's weight never presses a button. The notch is at the high-Z end of
-  // the print (the singer's left in use), so put the phone's top to the left.
-  ledge: 1, // 1 = shelf with notch, 0 = none (MagSafe only)
-  support: 8, // shelf runs from the far end to this far past the plate centre
-  barH: 3, // shelf thickness under the notch (stays below the phone)
-  lip: 3, // how far the front lip rises above the phone's bottom edge
-  lipT: 2,
 };
 
-for (const arg of process.argv.slice(2)) {
-  const [k, v] = arg.split('=');
-  if (!(k in P)) throw new Error(`Unknown setting ${k}. Known: ${Object.keys(P).join(', ')}`);
-  P[k] = Number(v);
+function parseArgs(argv) {
+  for (const arg of argv) {
+    const [k, v] = arg.split('=');
+    if (!(k in P)) throw new Error(`Unknown setting ${k}. Known: ${Object.keys(P).join(', ')}`);
+    P[k] = Number(v);
+  }
+}
+
+// Axis-aligned rectangle in the X/Y profile plane.
+const rect = (x0, x1, y0, y1) => rectangle({ size: [x1 - x0, y1 - y0], center: [(x0 + x1) / 2, (y0 + y1) / 2] });
+// Axis-aligned box.
+const box = (x0, x1, y0, y1, z0, z1) =>
+  cuboid({ size: [x1 - x0, y1 - y0, z1 - z0], center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] });
+
+function dims(p) {
+  const gapOut = -(p.folderT + p.fitClearance); // inner face of the back leg
+  const xPlate = p.sheetGap + p.plateT; // the face the phone's back lies on
+  const xFront = xPlate + p.phoneT + p.phoneClear; // the phone's front (screen) face
+  const W = p.phoneW + p.phoneClear; // cradle opening
+  const length = p.magsafe
+    ? p.stopT + p.phoneL / 2 + p.ringOD / 2 + 6
+    : p.cradleH + 20;
+  return { gapOut, xPlate, xFront, W, length };
+}
+
+function hookSection(p, withPlate) {
+  const { gapOut, xPlate, W } = dims(p);
+  const w = p.wall;
+  const r = p.gripRidge;
+  const parts = [
+    rect(gapOut - w, gapOut, -w, p.backLeg), // back leg (outside of the cover)
+    rect(gapOut - w, xPlate, -w, 0), // bridge around the edge
+    rect(0, xPlate, 0, p.hookIn), // inside part of the hook
+    polygon({ points: [[gapOut, p.backLeg - 4], [gapOut + r, p.backLeg - 2], [gapOut, p.backLeg]] }), // grip ridge
+    polygon({ points: [[0, p.hookIn - 4], [0, p.hookIn], [-r, p.hookIn - 2]] }), // grip ridge
+  ];
+  if (withPlate) parts.push(rect(p.sheetGap, xPlate, p.hookIn - 0.01, W + w)); // plate under the phone
+  return union(...parts);
 }
 
 function build(p) {
-  const gap = p.folderT + p.fitClearance;
-  const xIn = gap / 2; // inner face of the front leg
-  const xOut = -gap / 2; // inner face of the back leg
-  const xFront = xIn + p.wall; // front face of the plate (phone's back rests here)
-  const xPlateBack = xFront - p.plateT;
-  const plateTop = p.lift + p.phoneH * 0.5 + p.ringOD / 2 + 6;
-  const L = p.plateW;
-  const zMid = L / 2;
+  const { xPlate, xFront, W, length } = dims(p);
+  const w = p.wall;
 
-  // Hook and plate cross-section (counter-clockwise polygon in X/Y).
-  const r = p.gripRidge;
-  const section = polygon({
-    points: [
-      [xOut - p.wall, -p.backLeg], // back leg tip, outside
-      [xOut, -p.backLeg], // back leg tip, inside
-      [xOut + r, -p.backLeg + 2], // grip ridge
-      [xOut, -p.backLeg + 4],
-      [xOut, 0], // underside of the bridge
-      [xIn, 0],
-      [xIn, -p.frontLeg + 4],
-      [xIn - r, -p.frontLeg + 2], // grip ridge
-      [xIn, -p.frontLeg],
-      [xFront, -p.frontLeg], // front leg tip, outside
-      [xFront, plateTop], // plate front face
-      [xPlateBack + 1, plateTop], // small chamfer on the top edge
-      [xPlateBack, plateTop - 1],
-      [xPlateBack, p.wall + 2],
-      [xOut - p.wall, p.wall], // bridge top, sloping to the back
-    ],
-  });
-  let body = translate([0, 0, zMid - p.plateW / 2], extrudeLinear({ height: p.plateW }, section));
+  let body = extrudeLinear({ height: length }, hookSection(p, true));
+
+  // Cradle rails with lips, lower part only.
+  const rails = union(
+    rect(xPlate - 0.01, xFront + w, -w, 0), // outer rail (over the folder edge)
+    rect(xFront, xFront + w, -0.01, p.lipW), // outer lip
+    rect(xPlate - 0.01, xFront + w, W, W + w), // inner rail
+    rect(xFront, xFront + w, W - p.lipW, W + 0.01), // inner lip
+  );
+  body = union(
+    body,
+    extrudeLinear({ height: p.cradleH }, rails),
+    box(xPlate - 0.01, xFront, -0.01, p.stopW, 0, p.stopT), // corner stop, outer
+    box(xPlate - 0.01, xFront, W - p.stopW, W + 0.01, 0, p.stopT), // corner stop, inner
+  );
 
   if (p.magsafe) {
-    const ringY = p.lift + p.phoneH / 2;
-    const ring = cylinder({ radius: p.ringOD / 2, height: p.ringDepth * 2, segments: 96 });
-    // Cylinder axis along X, centred on the plate front face.
-    body = subtract(body, translate([xFront, ringY, zMid], rotateY(Math.PI / 2, ring)));
+    const pocket = cylinder({ radius: p.ringOD / 2, height: p.ringDepth * 2, segments: 96 });
+    body = subtract(body, translate([xPlate, W / 2, p.stopT + p.phoneL / 2], rotateY(Math.PI / 2, pocket)));
   }
-
-  if (p.ledge) {
-    const depth = p.phoneT + 1; // from the plate face to the lip
-    const xLip = xFront + depth;
-    const box = (x0, x1, y1, z0, z1) =>
-      cuboid({ size: [x1 - x0, y1, z1 - z0], center: [(x0 + x1) / 2, y1 / 2, (z0 + z1) / 2] });
-    const z0 = 0;
-    const z1 = p.plateW;
-    const zSupport = Math.min(z1, p.plateW / 2 + p.support);
-    body = union(
-      body,
-      box(xPlateBack, xLip + p.lipT, p.barH, z0, z1), // thin shelf, full width
-      box(xFront, xLip, p.lift, z0, zSupport), // where the phone rests
-      box(xLip, xLip + p.lipT, p.lift + p.lip, z0, zSupport), // front lip
-    );
-  }
-  return { body, plateTop, L, xFront };
+  return body;
 }
 
-// Just the hook, 10 mm long, to test the grip on your folder before
-// printing the whole mount.
+// Just the hook, 10 mm long, to test the grip on your folder first.
 function buildFitTest(p) {
-  const q = { ...p, plateW: 10, ledge: 0, magsafe: 0, lift: 0, phoneH: 0, ringOD: 0 };
-  return build(q).body;
+  return extrudeLinear({ height: 10 }, hookSection(p, false));
 }
 
-module.exports = { build, buildFitTest, P };
+module.exports = { build, buildFitTest, dims, P, parseArgs };
 
 if (require.main === module) {
+  parseArgs(process.argv.slice(2));
   const fs = require('fs');
   const path = require('path');
   const stlSerializer = require('@jscad/stl-serializer');
@@ -136,8 +134,10 @@ if (require.main === module) {
     fs.writeFileSync(path.join(__dirname, name), Buffer.concat(data.map((d) => Buffer.from(d))));
     console.log(`wrote ${name}`);
   };
-  const { body, plateTop } = build(P);
-  write('folder-mount.stl', body);
+  write('folder-mount.stl', build(P));
   write('fit-test.stl', buildFitTest(P));
-  console.log(`hook gap ${(P.folderT + P.fitClearance).toFixed(1)} mm, plate ${P.plateW} x ${plateTop.toFixed(0)} mm, print height ${P.plateW} mm`);
+  const { length, W } = dims(P);
+  console.log(
+    `hook gap ${(P.folderT + P.fitClearance).toFixed(1)} mm, cradle opening ${W.toFixed(1)} x ${(P.phoneT + P.phoneClear).toFixed(1)} mm, print height ${length.toFixed(0)} mm`,
+  );
 }
