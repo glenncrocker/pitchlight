@@ -1,0 +1,13 @@
+{
+  "name": "pitchlight-folder-mount",
+  "private": true,
+  "description": "Parametric 3D-printable iPhone mount for a choir folder",
+  "scripts": {
+    "build": "node folder-mount.js",
+    "preview": "node preview.js"
+  },
+  "dependencies": {
+    "@jscad/modeling": "^2.12.0",
+    "@jscad/stl-serializer": "^2.1.0"
+  }
+}
