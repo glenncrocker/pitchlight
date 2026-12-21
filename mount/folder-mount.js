@@ -54,7 +54,7 @@ const P = {
   // Bottom corner stops: 45-degree chamfers the phone's rounded corners rest
   // on, with a lip in front. The middle of the bottom edge stays open for the
   // mic and speaker.
-  stop: 15, // size of each corner chamfer
+  stop: 17, // size of each corner chamfer
   bottomLip: 3.5, // how far the front lips rise above the chamfers
   hoodLip: 6, // how far the hood's front lip overlaps the phone's top edge
 

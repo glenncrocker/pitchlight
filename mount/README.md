@@ -50,7 +50,7 @@ Other settings are at the top of `folder-mount.js`.
 
 ## Printing
 - **Material:** PETG, in black so it disappears against the folder. PETG flexes enough for the hooks to grip without cracking; PLA may crack or loosen.
-- **Orientation:** as exported: upside down, standing on the top hook, 170 mm tall. Everything either starts on the bed or grows at 45° or steeper, so no supports are needed. The plate opening and the button slot are shaped for the same reason.
+- **Orientation:** as exported: upside down, standing on the top hook, about 172 mm tall. Everything either starts on the bed or grows at 45° or steeper, so no supports are needed. The plate opening and the button slot are shaped for the same reason.
 - **Settings:** 0.2 mm layers, 4 perimeters (walls), 20-25% infill.
 - Roughly 80 g of filament. (`window=0` gives a solid plate.)
 
