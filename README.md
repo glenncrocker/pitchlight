@@ -12,7 +12,9 @@ On iPhone, use Share → Add to Home Screen to run it full-screen.
 - **Full red at** (default 40 cents flat): the screen fades from black to full red between the two.
 - **Mic sensitivity**: sounds quieter than this are ignored. Sing, and set the yellow line just below your level so neighbours don't count.
 - **Voice range**: bass / tenor / alto / soprano.
-- **A4 reference** (default 440 Hz), **brightness**, optional blue glow when sharp, optional note and cents readout.
+- **A4 reference** (default 440 Hz), **brightness**, optional blue glow when sharp.
+- **Show note and cents when off pitch** (on by default): big note name and cents appear over the red, only while it's lit.
+- **Stop listening**: turns the microphone off and returns to the start screen.
 
 ## How it judges
 - Pitch by the McLeod method on ~43 ms windows, every 25 ms.

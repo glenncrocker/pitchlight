@@ -1,4 +1,4 @@
-import { detectPitch, rmsDb, freqToMidi, midiName, HeldNoteTracker, colourFor, MIN_CLARITY } from './detector.js';
+import { detectPitch, rmsDb, freqToMidi, midiName, HeldNoteTracker, colourFor, MIN_CLARITY, FULL_LIGHT } from './detector.js';
 
 const RANGES = {
   bass: [70, 400],
@@ -15,7 +15,7 @@ const DEFAULTS = {
   a4: 440,
   bright: 70,
   showSharp: false,
-  showCents: false,
+  showDetail: true, // note name and cents, shown only while the screen is lit
 };
 
 const HOLD_MS = 250; // keep showing the last judgement this long after it stops
@@ -23,7 +23,8 @@ const FADE_PER_SEC = 4; // how fast the colour moves (higher = snappier)
 
 const $ = (id) => document.getElementById(id);
 let settings = load();
-let ctx, analyser, buf, timer;
+let ctx, analyser, buf, timer, stream;
+let rendering = false;
 let tracker = new HeldNoteTracker();
 let lastJudged = { t: -Infinity, cents: 0, note: 0 };
 let levelDb = -120;
@@ -48,7 +49,7 @@ function save() {
 async function start() {
   $('err').textContent = '';
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
@@ -66,13 +67,33 @@ async function start() {
     timer = setInterval(analyse, 25);
     $('start').hidden = true;
     requestWakeLock();
-    requestAnimationFrame(render);
+    if (!rendering) {
+      rendering = true;
+      requestAnimationFrame(render);
+    }
   } catch (e) {
     $('err').textContent =
       e && e.name === 'NotAllowedError'
         ? 'Microphone permission was refused. Allow it in your browser settings and reload.'
         : 'Could not start the microphone: ' + (e && e.message ? e.message : e);
   }
+}
+
+// Turn the microphone off completely and go back to the start screen.
+async function stop() {
+  clearInterval(timer);
+  timer = null;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+  if (ctx) await ctx.close().catch(() => {});
+  ctx = null;
+  if (wakeLock) wakeLock.release().catch(() => {});
+  wakeLock = null;
+  tracker.reset();
+  lastJudged = { t: -Infinity, cents: 0, note: 0 };
+  shown.light = 0;
+  $('settings').hidden = true;
+  $('start').hidden = false;
 }
 
 function analyse() {
@@ -115,17 +136,16 @@ function render(now) {
   shown.light += (target.light - shown.light) * a;
   $('light').style.background = `hsl(${shown.hue.toFixed(1)} ${shown.sat.toFixed(0)}% ${shown.light.toFixed(1)}%)`;
 
+  // Big note name and cents, only while the screen is lit (i.e. off pitch).
+  // Fades in and out with the colour; keeps the last reading while fading out.
   const ro = $('readout');
-  ro.hidden = !settings.showCents;
-  if (settings.showCents) {
-    if (active) {
-      const c = Math.round(lastJudged.cents);
-      $('note').textContent = midiName(lastJudged.note);
-      $('cents').textContent = (c > 0 ? '+' : '') + c + '¢';
-    } else {
-      $('note').textContent = '';
-      $('cents').textContent = '';
-    }
+  const visible = settings.showDetail ? Math.min(1, shown.light / (0.2 * FULL_LIGHT * scale)) : 0;
+  ro.hidden = visible < 0.02;
+  ro.style.opacity = visible.toFixed(2);
+  if (active && target.light > 0) {
+    const c = Math.round(lastJudged.cents);
+    $('note').textContent = midiName(lastJudged.note);
+    $('cents').textContent = (c > 0 ? '+' : '\u2212') + Math.abs(c) + '\u00a2';
   }
 
   if (!$('settings').hidden) {
@@ -148,7 +168,7 @@ async function requestWakeLock() {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && ctx) {
+  if (document.visibilityState === 'visible' && ctx && ctx.state !== 'closed') {
     ctx.resume();
     requestWakeLock();
   }
@@ -164,7 +184,7 @@ function syncUI() {
   }
   $('range').value = settings.range;
   $('showSharp').checked = settings.showSharp;
-  $('showCents').checked = settings.showCents;
+  $('showDetail').checked = settings.showDetail;
 }
 for (const k of sliders) {
   $(k).addEventListener('input', () => {
@@ -180,7 +200,7 @@ $('range').addEventListener('change', () => {
   tracker.reset();
   save();
 });
-for (const k of ['showSharp', 'showCents']) {
+for (const k of ['showSharp', 'showDetail']) {
   $(k).addEventListener('change', () => {
     settings[k] = $(k).checked;
     save();
@@ -199,6 +219,10 @@ $('light').addEventListener('click', () => {
   if (ctx) $('settings').hidden = false;
 });
 $('startBtn').addEventListener('click', start);
+$('stopBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  stop();
+});
 
 syncUI();
 
