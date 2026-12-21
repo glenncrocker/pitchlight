@@ -4,11 +4,16 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { primitives, geometries } = require('@jscad/modeling');
-const { build, dims, P, parseArgs } = require('./folder-mount.js');
+const { build, dims, handed, P, parseArgs } = require('./folder-mount.js');
 
 parseArgs(process.argv.slice(2));
 const body = build(P);
 const { xPlate, W, rest, topEdge: T } = dims(P);
+// The context objects are laid out for the left-hand model and mirrored with
+// the mount; camera directions and targets are mirrored to match.
+const H = (g) => handed(P, g);
+const sy = P.hand ? -1 : 1;
+const flip = ([x, y, z]) => [x, y * sy, z];
 
 const box = (x0, x1, y0, y1, z0, z1) =>
   primitives.cuboid({ size: [x1 - x0, y1 - y0, z1 - z0], center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] });
@@ -19,9 +24,9 @@ const t = P.folderT;
 const musicFrom = P.margin > 0 ? P.margin : W + 2 * P.wall + 2;
 const scene = [
   { g: body, c: [235, 150, 40] }, // the mount (orange)
-  { g: box(-t, 0, 0, 230, T - 300, T), c: [60, 60, 70] }, // left cover of the folder
-  { g: box(0, 0.3, musicFrom, 222, T - 290, T - 12), c: [235, 235, 225] }, // music
-  { g: box(xPlate, xPlate + P.phoneT, P.sideClear, P.sideClear + P.phoneW, rest, rest + P.phoneL), c: [90, 140, 220], ghost: true }, // phone
+  { g: H(box(-t, 0, 0, 230, T - 300, T)), c: [60, 60, 70] }, // left cover of the folder
+  { g: H(box(0, 0.3, musicFrom, 222, T - 290, T - 12)), c: [235, 235, 225] }, // music
+  { g: H(box(xPlate, xPlate + P.phoneT, P.sideClear, P.sideClear + P.phoneW, rest, rest + P.phoneL)), c: [90, 140, 220], ghost: true }, // phone
 ];
 
 function tris(g) {
@@ -132,20 +137,20 @@ function png(W, H, raw) {
 
 const mid = [5, 90, T - 110];
 // From where you stand, a little to the right and above.
-render('preview-front.png', { dir: [1, 0.4, 0.3], target: mid, scale: 2.6, W: 900, H: 900 });
+render('preview-front.png', { dir: flip([1, 0.4, 0.3]), target: flip(mid), scale: 2.6, W: 900, H: 900 });
 // The director's side: only the outside legs of the hooks show.
-render('preview-director.png', { dir: [-1, -0.3, 0.2], target: mid, scale: 2.6, W: 900, H: 900 });
+render('preview-director.png', { dir: flip([-1, -0.3, 0.2]), target: flip(mid), scale: 2.6, W: 900, H: 900 });
 // Close-up of the mount alone: the bottom corner stops.
 scene.splice(1);
-render('preview-bottom.png', { dir: [1, 0.5, 0.6], target: [8, 40, 15], scale: 6, W: 900, H: 600 });
+render('preview-bottom.png', { dir: flip([1, 0.5, 0.6]), target: flip([8, 40, 15]), scale: 6, W: 900, H: 600 });
 // A slice through the middle of the top hook, seen from the side (spine side towards you):
 // shows how the top hook wraps the folder's top edge and the hood holds the phone.
 const { booleans } = require('@jscad/modeling');
 const slab = box(-50, 50, 39, 41, -10, T + 20);
 scene.length = 0;
 scene.push(
-  { g: booleans.intersect(body, slab), c: [235, 150, 40] },
-  { g: box(-t, 0, 39, 41, T - 45, T), c: [60, 60, 70] },
-  { g: box(xPlate, xPlate + P.phoneT, 39, 41, rest, rest + P.phoneL), c: [90, 140, 220] },
+  { g: booleans.intersect(body, H(slab)), c: [235, 150, 40] },
+  { g: H(box(-t, 0, 39, 41, T - 45, T)), c: [60, 60, 70] },
+  { g: H(box(xPlate, xPlate + P.phoneT, 39, 41, rest, rest + P.phoneL)), c: [90, 140, 220] },
 );
-render('preview-section.png', { dir: [0, 1, 0], target: [6, 40, T - 18], scale: 14, W: 700, H: 700 });
+render('preview-section.png', { dir: flip([0, 1, 0]), target: flip([6, 40, T - 18]), scale: 14, W: 700, H: 700 });

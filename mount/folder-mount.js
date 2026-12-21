@@ -1,28 +1,33 @@
-// Pitchlight folder mount: a corner frame that hooks over BOTH the outer
-// (left) edge and the top edge of the LEFT cover of a hard choir folder, and
-// holds an iPhone upright inside the folder, beside the music, where the
-// director can't see it.
+// Pitchlight folder mount: a corner frame that hooks over BOTH the outer edge
+// and the top edge of one cover of a hard choir folder (the RIGHT cover by
+// default), and holds an iPhone upright inside the folder, beside the music,
+// where the director can't see it.
 //
 // Generate the STLs:  node folder-mount.js             -> folder-mount.stl, fit-test.stl
 // Override settings:  node folder-mount.js folderT=3.2 phoneT=9.5
 //
-// All sizes in millimetres. The model is built in USE orientation:
+// All sizes in millimetres. The model is built in USE orientation, for the
+// LEFT cover, then mirrored for the right cover (hand=1):
 //   X: through the cover. 0 = inside face of the cover, positive = towards you.
-//   Y: across the cover. 0 = the folder's outer (left) edge, positive = towards the spine.
+//   Y: across the cover. 0 = the folder's outer edge, positive = towards the spine.
 //   Z: up. 0 = the bottom of the mount; the folder's top edge is at Z = topEdge.
 // The exported STLs are turned upside down for printing (standing on the top
 // hook), so every surface either sits on the bed or grows at 45 degrees or
 // steeper: no supports needed.
 
 const { primitives, booleans, extrusions, transforms, measurements } = require('@jscad/modeling');
-const { polygon, cuboid } = primitives;
+const { polygon, cuboid, roundedCuboid, circle, cylinder } = primitives;
 const { union, subtract, intersect } = booleans;
 const { extrudeLinear } = extrusions;
-const { translate, rotateX, rotateZ } = transforms;
+const { translate, rotateX, rotateY, rotateZ, mirrorY } = transforms;
+const { hull } = require('@jscad/modeling').hulls;
+const { offset } = require('@jscad/modeling').expansions;
 
 const P = {
-  // Folder: MEASURE THIS. Thickness of the cover board at its edges.
-  folderT: 3.5,
+  hand: 1, // 1 = right-hand cover (phone to the right of the music), 0 = left-hand cover
+
+  // Folder: thickness of the cover board at its edges.
+  folderT: 4.5,
   fitClearance: 0.2, // added to folderT for the hook gaps
   gripRidge: 0.5, // small ribs near the hook tips that pinch the cover
   sheetGap: 1.0, // gap under the plate, so the edge of the music can tuck under it
@@ -49,9 +54,22 @@ const P = {
   // Bottom corner stops: 45-degree chamfers the phone's rounded corners rest
   // on, with a lip in front. The middle of the bottom edge stays open for the
   // mic and speaker.
-  stop: 14, // size of each corner chamfer
+  stop: 15, // size of each corner chamfer
   bottomLip: 3.5, // how far the front lips rise above the chamfers
   hoodLip: 6, // how far the hood's front lip overlaps the phone's top edge
+
+  // Slot in the outer wall so you can press the side (lock) button.
+  // iPhone 14: button centre 52.5 mm below the top of the phone, 18.3 mm long
+  // (Apple's accessory drawing); a 155 mm case adds about 4 mm above that.
+  slot: 1,
+  buttonFromTop: 56.7, // from the top of the case to the middle of the button
+  slotLen: 26, // slot length at the back; it widens at 45 degrees towards the front
+
+  // Rounding.
+  fillet: 1.1, // edge rounding on the frame members (must be under half the wall)
+  cornerR: 8, // outer corners at the bottom of the frame (seen from the front)
+  topCornerR: 3, // outer corners at the top (smaller: they print on the bed)
+  insideR: 8, // curve in the inside corner of the L-shaped hook on the outside of the cover
 };
 
 function parseArgs(argv) {
@@ -66,6 +84,14 @@ function parseArgs(argv) {
 
 const box = (x0, x1, y0, y1, z0, z1) =>
   cuboid({ size: [x1 - x0, y1 - y0, z1 - z0], center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] });
+
+// Box with rounded edges. The radius is capped so it always fits.
+const rbox = (x0, x1, y0, y1, z0, z1, r) => {
+  const size = [x1 - x0, y1 - y0, z1 - z0];
+  const rr = Math.min(r, Math.min(...size) / 2 - 0.01);
+  if (rr <= 0.05) return box(x0, x1, y0, y1, z0, z1);
+  return roundedCuboid({ size, center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], roundRadius: rr, segments: 16 });
+};
 
 function ccw(pts) {
   let a = 0;
@@ -85,6 +111,10 @@ const prismZ = (z0, z1, xy) => translate([0, 0, z0], extrudeLinear({ height: z1 
 // rotateZ(90) maps (a, b, c) -> (c, a, b) = (t, y, z).
 const prismX = (x0, x1, yz) =>
   translate([x0, 0, 0], rotateZ(Math.PI / 2, rotateX(Math.PI / 2, extrudeLinear({ height: x1 - x0 }, polygon({ points: ccw(yz) })))));
+
+// Prism along X (x0..x1) from a 2D shape drawn in (y, z).
+const prismXShape = (x0, x1, shape) =>
+  translate([x0, 0, 0], rotateZ(Math.PI / 2, rotateX(Math.PI / 2, extrudeLinear({ height: x1 - x0 }, shape))));
 
 // Prism along Y (y0..y1), cross-section given as [x, z] points.
 // Extruding (x, -z) along Z gives (x, -z, t); rotateX(-90) maps (a, b, c) -> (a, c, -b) = (x, t, z).
@@ -106,32 +136,44 @@ function dims(p) {
   return { gapOut, xPlate, xFront, W, w, rest, play, topEdge, zTop: topEdge + w };
 }
 
-function build(p) {
-  const { gapOut, xPlate, xFront, W, w, play, topEdge: T, zTop } = dims(p);
+// The mount for the LEFT cover (mirrored by build() for the right).
+function buildLeft(p) {
+  const { gapOut, xPlate, xFront, W, w, play, rest, topEdge: T, zTop } = dims(p);
   const r = p.gripRidge;
+  const R = p.fillet;
   const e = 0.01; // small overlap so parts fuse cleanly
   const parts = [
-    // Left hook, full height: outer leg, bridge round the edge, inner grip.
-    box(gapOut - w, gapOut + e, -w, p.backLeg, 0, zTop),
-    box(gapOut - w, xPlate, -w, e, 0, zTop),
+    // Edge hook, full height: outer leg, bridge round the edge, inner grip.
+    rbox(gapOut - w, gapOut + e, -w, p.backLeg, 0, zTop, R),
+    rbox(gapOut - w, xPlate + R, -w, e, 0, zTop, R),
     box(-e, xPlate, -e, p.hookIn, 0, T),
-    // Plate under the phone.
-    box(p.sheetGap, xPlate, p.hookIn - e, W + w, 0, T),
-    // Side walls along both long edges of the phone.
-    box(xPlate - e, xFront + w, -w, e, 0, zTop),
-    box(xPlate - e, xFront + w, W - e, W + w, 0, zTop),
+    // Plate under the phone (runs up into the top bridge so its top edge is hidden).
+    rbox(p.sheetGap, xPlate, p.hookIn - R, W + w, 0, T + R, R),
+    // Side walls along both long edges of the phone (backs buried in the plate and bridge).
+    rbox(xPlate - R, xFront + w, -w, e, 0, zTop, R),
+    rbox(xPlate - R, xFront + w, W - e, W + w, 0, zTop, R),
     // Top hook: bridge over the folder's top edge and the phone, outer leg, inner grip.
-    box(gapOut - w, xFront + w, -w, W + w, T - e, zTop),
-    box(gapOut - w, gapOut + e, -w, W + w, T - p.topLeg, zTop),
+    rbox(gapOut - w, xFront + w, -w, W + w, T - e, zTop, R),
+    rbox(gapOut - w, gapOut + e, -w, W + w, T - p.topLeg, zTop, R),
     box(-e, p.sheetGap + e, -w, W + w, T - p.hookIn, T),
     // Hood lip over the front of the phone's top edge.
-    box(xFront - e, xFront + w, -w, W + w, T - play - p.hoodLip, T),
+    rbox(xFront - e, xFront + w, -w, W + w, T - play - p.hoodLip, T + R, R),
     // Grip ribs near the hook tips.
     prismZ(0, T - p.topLeg, [[gapOut, p.backLeg - 4], [gapOut + r, p.backLeg - 2], [gapOut, p.backLeg]]),
     prismZ(0, T - p.hookIn, [[0, p.hookIn - 4], [0, p.hookIn], [-r, p.hookIn - 2]]),
     prismY(p.backLeg, W + w, [[gapOut, T - p.topLeg], [gapOut + r, T - p.topLeg + 2], [gapOut, T - p.topLeg + 4]]),
     prismY(p.hookIn, W + w, [[0, T - p.hookIn], [0, T - p.hookIn + 4], [-r, T - p.hookIn + 2]]),
   ];
+
+  // Curve in the inside corner of the L that shows on the outside of the cover.
+  if (p.insideR > 0) {
+    const f = p.insideR;
+    const y = p.backLeg;
+    const z = T - p.topLeg;
+    const block = box(gapOut - w + 0.3, gapOut - 0.3, y - e, y + f, z - f, z + e);
+    const cut = translate([gapOut - w, y + f, z - f], rotateY(Math.PI / 2, cylinder({ radius: f, height: w * 3, segments: 64 })));
+    parts.push(subtract(block, cut));
+  }
 
   // Bottom corner stops: 45-degree chamfers, with taller lips in front.
   const s = p.stop;
@@ -145,8 +187,18 @@ function build(p) {
 
   let body = union(...parts);
 
+  // Round the frame's outer corners, seen from the front.
+  const c = (y, z, rad) => circle({ radius: rad, center: [y, z], segments: 64 });
+  const outline = hull(
+    c(-w + p.cornerR, p.cornerR, p.cornerR),
+    c(W + w - p.cornerR, p.cornerR, p.cornerR),
+    c(-w + p.topCornerR, zTop - p.topCornerR, p.topCornerR),
+    c(W + w - p.topCornerR, zTop - p.topCornerR, p.topCornerR),
+  );
+  body = intersect(body, prismXShape(gapOut - w - 5, xFront + w + 5, outline));
+
   if (p.window) {
-    // Hexagonal opening with 45-degree top and bottom, so it prints without bridging.
+    // Opening with 45-degree top and bottom (prints without bridging), corners rounded.
     const y0 = p.hookIn + 8;
     const y1 = W - 8;
     const half = (y1 - y0) / 2;
@@ -154,17 +206,35 @@ function build(p) {
     const z1 = T - p.hookIn - 12;
     if (z1 - z0 > 2 * half + 10) {
       const ym = (y0 + y1) / 2;
-      const hex = [[ym, z0], [y1, z0 + half], [y1, z1 - half], [ym, z1], [y0, z1 - half], [y0, z0 + half]];
-      body = subtract(body, prismX(p.sheetGap - 1, xPlate + 1, hex));
+      const hex = polygon({ points: ccw([[ym, z0], [y1, z0 + half], [y1, z1 - half], [ym, z1], [y0, z1 - half], [y0, z0 + half]]) });
+      const rounded = offset({ delta: 4, corners: 'round', segments: 32 }, offset({ delta: -4, corners: 'edge' }, hex));
+      body = subtract(body, prismXShape(p.sheetGap - 1, xPlate + 1, rounded));
     }
   }
+
+  if (p.slot) {
+    // Opening in the outer wall at the side button. It widens at 45 degrees
+    // towards the front, which also lets it print without supports.
+    const zc = rest + p.phoneL - p.buttonFromTop;
+    const h = p.slotLen / 2;
+    const x0 = xPlate + 3;
+    const x1 = xFront + w + 1;
+    const d = x1 - x0;
+    body = subtract(body, prismY(-w - 1, 0.5, [[x0, zc - h], [x1, zc - h - d], [x1, zc + h + d], [x0, zc + h]]));
+  }
   return body;
+}
+
+const handed = (p, g) => (p.hand ? mirrorY(g) : g);
+
+function build(p) {
+  return handed(p, buildLeft(p));
 }
 
 // The top corner only (both hooks), to test the grip on your folder first.
 function buildFitTest(p) {
   const { gapOut, xFront, w, topEdge: T, zTop } = dims(p);
-  return intersect(build(p), box(gapOut - w - 1, xFront + w + 1, -w - 1, 35, T - 30, zTop + 1));
+  return handed(p, intersect(buildLeft(p), box(gapOut - w - 1, xFront + w + 1, -w - 1, 35, T - 30, zTop + 1)));
 }
 
 // Turn upside down (stand on the top hook) and sit on the bed at Z = 0.
@@ -174,17 +244,15 @@ function forPrint(g) {
   return translate([0, 0, -zmin], flipped);
 }
 
-module.exports = { build, buildFitTest, forPrint, dims, P, parseArgs };
+module.exports = { build, buildFitTest, forPrint, dims, handed, P, parseArgs };
 
 if (require.main === module) {
   parseArgs(process.argv.slice(2));
-  const fs = require('fs');
   const path = require('path');
-  const stlSerializer = require('@jscad/stl-serializer');
+  const { exportSTL } = require('./mesh.js');
   const write = (name, geom) => {
-    const data = stlSerializer.serialize({ binary: true }, geom);
-    fs.writeFileSync(path.join(__dirname, name), Buffer.concat(data.map((d) => Buffer.from(d))));
-    console.log(`wrote ${name}`);
+    const r = exportSTL(path.join(__dirname, name), geom);
+    console.log(`wrote ${name} (${r.triangles} triangles, ${(r.volume / 1000).toFixed(1)} cm3, watertight)`);
   };
   write('folder-mount.stl', forPrint(build(P)));
   write('fit-test.stl', forPrint(buildFitTest(P)));
