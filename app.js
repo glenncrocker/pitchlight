@@ -15,7 +15,9 @@ const DEFAULTS = {
   a4: 440,
   bright: 70,
   showSharp: false,
-  showDetail: true, // note name and cents, shown only while the screen is lit
+  // Note name and cents: 'big' = large, only while off pitch; 'small' = small,
+  // whenever you hold a note; 'off' = never.
+  detail: 'big',
 };
 
 const HOLD_MS = 250; // keep showing the last judgement this long after it stops
@@ -32,10 +34,15 @@ let wakeLock = null;
 
 // Displayed colour, smoothed towards the target each animation frame.
 const shown = { hue: 120, sat: 75, light: 0 };
+let smallFade = 0;
 
 function load() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pitchlight') || '{}') };
+    const saved = JSON.parse(localStorage.getItem('pitchlight') || '{}');
+    // Older versions stored a showDetail on/off setting.
+    if (saved.detail == null && saved.showDetail === false) saved.detail = 'off';
+    delete saved.showDetail;
+    return { ...DEFAULTS, ...saved };
   } catch {
     return { ...DEFAULTS };
   }
@@ -136,13 +143,18 @@ function render(now) {
   shown.light += (target.light - shown.light) * a;
   $('light').style.background = `hsl(${shown.hue.toFixed(1)} ${shown.sat.toFixed(0)}% ${shown.light.toFixed(1)}%)`;
 
-  // Big note name and cents, only while the screen is lit (i.e. off pitch).
-  // Fades in and out with the colour; keeps the last reading while fading out.
+  // Note name and cents. Big: only while the screen is lit (off pitch), fading
+  // with the colour. Small: whenever a note is being judged, in tune or not.
+  // Either way the last reading stays while it fades out.
   const ro = $('readout');
-  const visible = settings.showDetail ? Math.min(1, shown.light / (0.2 * FULL_LIGHT * scale)) : 0;
+  const mode = settings.detail;
+  if (mode === 'small') smallFade += ((active ? 1 : 0) - smallFade) * a;
+  const visible =
+    mode === 'big' ? Math.min(1, shown.light / (0.2 * FULL_LIGHT * scale)) : mode === 'small' ? smallFade : 0;
   ro.hidden = visible < 0.02;
   ro.style.opacity = visible.toFixed(2);
-  if (active && target.light > 0) {
+  ro.classList.toggle('small', mode === 'small');
+  if (active && (mode === 'small' || target.light > 0)) {
     const c = Math.round(lastJudged.cents);
     $('note').textContent = midiName(lastJudged.note);
     $('cents').textContent = (c > 0 ? '+' : '\u2212') + Math.abs(c) + '\u00a2';
@@ -184,7 +196,7 @@ function syncUI() {
   }
   $('range').value = settings.range;
   $('showSharp').checked = settings.showSharp;
-  $('showDetail').checked = settings.showDetail;
+  $('detail').value = settings.detail;
 }
 for (const k of sliders) {
   $(k).addEventListener('input', () => {
@@ -200,7 +212,11 @@ $('range').addEventListener('change', () => {
   tracker.reset();
   save();
 });
-for (const k of ['showSharp', 'showDetail']) {
+$('detail').addEventListener('change', () => {
+  settings.detail = $('detail').value;
+  save();
+});
+for (const k of ['showSharp']) {
   $(k).addEventListener('change', () => {
     settings[k] = $(k).checked;
     save();

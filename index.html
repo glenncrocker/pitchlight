@@ -59,7 +59,12 @@
       <input type="range" id="bright" min="10" max="100" step="5"></label>
 
     <label class="check"><input type="checkbox" id="showSharp"> Also glow blue when sharp</label>
-    <label class="check"><input type="checkbox" id="showDetail"> Show note and cents when off pitch</label>
+    <label>Note and cents
+      <select id="detail">
+        <option value="big">Big, only when off pitch</option>
+        <option value="small">Small, always</option>
+        <option value="off">Off</option>
+      </select></label>
 
     <div class="row">
       <button id="resetBtn" class="secondary">Defaults</button>

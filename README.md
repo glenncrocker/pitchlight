@@ -13,7 +13,7 @@ On iPhone, use Share → Add to Home Screen to run it full-screen.
 - **Mic sensitivity**: sounds quieter than this are ignored. Sing, and set the yellow line just below your level so neighbours don't count.
 - **Voice range**: bass / tenor / alto / soprano.
 - **A4 reference** (default 440 Hz), **brightness**, optional blue glow when sharp.
-- **Show note and cents when off pitch** (on by default): big note name and cents appear over the red, only while it's lit.
+- **Note and cents**: *Big, only when off pitch* (default) shows a large note name and cents over the red while it's lit. *Small, always* shows them small near the bottom whenever you hold a note, in tune or not. *Off* hides them.
 - **Stop listening**: turns the microphone off and returns to the start screen.
 
 ## How it judges

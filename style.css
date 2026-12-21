@@ -13,6 +13,9 @@ html, body {
 }
 #note { font-size: 34vmin; font-weight: 700; line-height: 1; }
 #cents { font-size: 20vmin; font-weight: 600; margin-top: 3vmin; font-variant-numeric: tabular-nums; }
+#readout.small { justify-content: flex-end; padding-bottom: max(6vh, env(safe-area-inset-bottom)); color: rgba(255,255,255,0.6); }
+#readout.small #note { font-size: 9vmin; font-weight: 600; }
+#readout.small #cents { font-size: 7vmin; margin-top: 1vmin; }
 #start, #settings {
   position: fixed; inset: 0; overflow-y: auto; background: rgba(0,0,0,0.92);
   padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
